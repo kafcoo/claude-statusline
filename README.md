@@ -3,14 +3,14 @@
 🇨🇿 [Česky](#česky) · 🇬🇧 [English](#english)
 
 ```
-Sonnet 5.5 | LifeOS | ctx 12% (46k/1.0M) | 5h 26% (reset 15:30) · week 12% | $0.65
+Sonnet 5.5 | LifeOS | ctx ━━━━━━━━━━ 13% 132k/1.0M | 5h ━━━━┃━━━━━ 77% left ↻ 22:50 | week ━━━━━━┃━━━ 84% left ↻ Dec 21 | $0.65
 ```
 
 ---
 
 ## Česky
 
-Jednoduchý stavový řádek pro Claude Code v terminálu. Ukazuje model, aktuální složku, zaplnění kontextu, 5hodinový a týdenní limit plánu (s časem resetu) a cenu session. Jeden bash skript, ke spuštění stačí `python3`, žádné další závislosti.
+Jednoduchý stavový řádek pro Claude Code v terminálu. Ukazuje model, aktuální složku, zaplnění kontextu, 5hodinový a týdenní limit plánu (s časem resetu) a cenu session. Kontext a limity jsou jako malé lišty: oranžová je výplň, šedá dráha a modrá značka `┃` je „teď“ (kolik času z okna ještě zbývá). Jeden bash skript, ke spuštění stačí `python3`, žádné další závislosti.
 
 Je to samostatná věc a nesouvisí s modem [limit-bar](https://github.com/kafcoo/claude-limit-bar). Nainstalovat můžeš jedno, druhé, nebo obojí.
 
@@ -49,7 +49,7 @@ MIT, viz [LICENSE](LICENSE).
 
 ## English
 
-A simple status line for Claude Code in the terminal. It shows the model, current folder, context window usage, the 5-hour and weekly plan limits (with reset time) and the session cost. One bash script; it only needs `python3`, no other dependencies.
+A simple status line for Claude Code in the terminal. It shows the model, current folder, context window usage, the 5-hour and weekly plan limits (with reset time) and the session cost. Context and limits are small bars: orange is the fill, grey the track, and the blue `┃` marker is "now" (how much of the window's time is left). One bash script; it only needs `python3`, no other dependencies.
 
 It is independent of the [limit-bar](https://github.com/kafcoo/claude-limit-bar) mod. Install either, or both.
 
