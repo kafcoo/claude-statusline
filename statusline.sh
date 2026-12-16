@@ -1,14 +1,42 @@
 #!/bin/bash
-# Claude Code status line: model | folder | ctx NN% (used/total) | 5h / week limits | cost
+# Claude Code status line, one row:
+#   model | folder | ctx bar | 5h bar | week bar | cost
+# Bars: orange = fill, grey = track, blue marker = "now" (share of the window's time left).
 # Reads the statusline JSON from stdin. Needs python3 only (no jq).
 input=$(cat)
 printf '%s' "$input" | python3 -c '
-import json, os, sys
+import json, os, sys, time
 
 try:
     d = json.load(sys.stdin)
 except Exception:
     d = {}
+
+# 256-colour ANSI: orange, blue, grey (track), dim (labels).
+ORANGE, BLUE, GREY, DIM = "38;5;173", "38;5;75", "38;5;240", "2"
+RESET = "\033[0m"
+CELLS = 10
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+WINDOW = {"five_hour": 5 * 3600, "seven_day": 7 * 86400}
+
+def c(code, text):
+    return "\033[%sm%s%s" % (code, text, RESET)
+
+def clamp(p):
+    return max(0.0, min(100.0, p))
+
+def bar(fill, mark=None):
+    filled = int(round(clamp(fill) / 100.0 * CELLS))
+    at = -1 if mark is None else min(CELLS - 1, int(clamp(mark) / 100.0 * CELLS))
+    out = []
+    for i in range(CELLS):
+        if i == at:
+            out.append(c(BLUE, "┃"))
+        elif i < filled:
+            out.append(c(ORANGE, "━"))
+        else:
+            out.append(c(GREY, "━"))
+    return "".join(out)
 
 def fmt(n):
     if n is None:
@@ -47,48 +75,63 @@ ws = d.get("workspace") or {}
 cwd = ws.get("current_dir") or d.get("cwd") or os.getcwd()
 folder = os.path.basename(cwd.rstrip("/")) or cwd
 
+# Context
 cw = d.get("context_window") or {}
 size = cw.get("context_window_size") or 200000
-
 used_tok = cw.get("total_input_tokens")
 if used_tok is None and isinstance(cw.get("current_usage"), dict):
     used_tok = usage_sum(cw["current_usage"])
 if used_tok is None:
     used_tok = transcript_tokens(d.get("transcript_path"))
-
 pct = cw.get("used_percentage")
 if pct is None and used_tok is not None and size:
     pct = used_tok * 100.0 / size
 
-if pct is not None and used_tok is not None:
-    ctx = "ctx %d%% (%s/%s)" % (round(pct), fmt(used_tok), fmt(size))
-elif pct is not None:
-    ctx = "ctx %d%%" % round(pct)
+if pct is not None:
+    tone = ORANGE + ";1" if pct > 80 else "0"
+    ctx = "%s %s %s" % (c(DIM, "ctx"), bar(pct), c(tone, "%d%%" % round(pct)))
+    if used_tok is not None:
+        ctx += " " + c(DIM, "%s/%s" % (fmt(used_tok), fmt(size)))
 else:
-    ctx = "ctx --"
+    ctx = c(DIM, "ctx --")
 
 parts = [model, folder, ctx]
 
-# Plan limits (5h / weekly), shown only when Claude Code provides them.
+# Plan limits (5h / week), only when Claude Code provides them.
+now = time.time()
 rl = d.get("rate_limits") or {}
-lim = []
 for key, label in (("five_hour", "5h"), ("seven_day", "week")):
     w = rl.get(key)
-    if isinstance(w, dict):
-        p = w.get("used_percentage", w.get("utilization"))
-        if isinstance(p, (int, float)):
-            s = "%s %d%%" % (label, round(p))
-            r = w.get("resets_at")
-            if key == "five_hour" and isinstance(r, (int, float)):
-                import time
-                s += " (reset %s)" % time.strftime("%H:%M", time.localtime(r))
-            lim.append(s)
-if lim:
-    parts.append(" · ".join(lim))
+    if not isinstance(w, dict):
+        continue
+    used = w.get("used_percentage", w.get("utilization"))
+    if not isinstance(used, (int, float)):
+        continue
+    left = clamp(100 - used)
+    reset = w.get("resets_at")
+    mark = None
+    soon = False
+    reset_txt = ""
+    if isinstance(reset, (int, float)):
+        mark = clamp((reset - now) / WINDOW[key] * 100.0)
+        soon = 0 < reset - now <= 1800
+        lt = time.localtime(reset)
+        reset_txt = (time.strftime("↻ %H:%M", lt) if key == "five_hour"
+                     else "↻ %s %d" % (MONTHS[lt.tm_mon - 1], lt.tm_mday))
+    if used >= 90 or soon:
+        tone = ORANGE + ";1"
+    elif mark is not None and left < mark:
+        tone = BLUE
+    else:
+        tone = "0"
+    seg = "%s %s %s" % (c(DIM, label), bar(left, mark), c(tone, "%d%% left" % round(left)))
+    if reset_txt:
+        seg += " " + c(DIM, reset_txt)
+    parts.append(seg)
 
 cost = (d.get("cost") or {}).get("total_cost_usd")
 if isinstance(cost, (int, float)):
     parts.append("$%.2f" % cost)
 
-print(" | ".join(parts))
+print(c(DIM, " | ").join(parts))
 ' 2>/dev/null || printf 'statusline error\n'
