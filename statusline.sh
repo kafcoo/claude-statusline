@@ -83,9 +83,13 @@ if used_tok is None and isinstance(cw.get("current_usage"), dict):
     used_tok = usage_sum(cw["current_usage"])
 if used_tok is None:
     used_tok = transcript_tokens(d.get("transcript_path"))
-pct = cw.get("used_percentage")
-if pct is None and used_tok is not None and size:
+# Percent from the tokens themselves, so it always agrees with the "132k/1.0M" figure.
+# (The used_percentage field Claude Code sends is not tokens / window size.)
+pct = None
+if used_tok is not None and size:
     pct = used_tok * 100.0 / size
+if pct is None:
+    pct = cw.get("used_percentage")
 
 if pct is not None:
     tone = ORANGE + ";1" if pct > 80 else "0"
